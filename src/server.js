@@ -48,13 +48,22 @@ app.use('/api/recurring', recurringRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api', homeRoutes);
 
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET is required in .env');
+}
+
+// Vercel's serverless runtime `require()`s this file as a module instead of running it as the
+// entrypoint, so the DB must connect here at module load — not only inside the local-server
+// start() path below, which never runs there. Mongoose buffers queries issued before this
+// resolves, so requests that arrive during a cold start still work as long as it connects
+// within the buffering timeout.
+connectDB(process.env.MONGODB_URI).catch((err) => {
+  console.error('MongoDB connection failed:', err.message);
+});
+
 const PORT = process.env.PORT || 5000;
 
 async function start() {
-  if (!process.env.JWT_SECRET) {
-    throw new Error('JWT_SECRET is required in .env');
-  }
-  await connectDB(process.env.MONGODB_URI);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
     // Load the local model into memory in the background so the first AI request is fast.
