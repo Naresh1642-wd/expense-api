@@ -15,7 +15,23 @@ const { warmUp } = require('./services/aiService');
 
 const app = express();
 
-app.use(cors());
+// Native app requests (Expo Go, built APK) don't send an Origin header at all, so CORS only
+// matters for browser-based clients — the web preview and any future web dashboard.
+const DEFAULT_ORIGINS = ['http://localhost:8081', 'http://localhost:19006', 'http://127.0.0.1:8081'];
+const ENV_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+const ALLOWED_ORIGINS = new Set([...DEFAULT_ORIGINS, ...ENV_ORIGINS]);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || ALLOWED_ORIGINS.has(origin)) return callback(null, true);
+      callback(new Error('Not allowed by CORS'));
+    },
+  })
+);
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 
